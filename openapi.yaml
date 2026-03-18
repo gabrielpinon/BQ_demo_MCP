@@ -1,0 +1,265 @@
+openapi: 3.0.3
+info:
+  title: BigQuery Query API
+  version: 1.0.0
+  description: Runs read-only BigQuery SQL through the BigQuery REST API.
+servers:
+  - url: https://YOUR-CODESPACE-NAME-8000.app.github.dev
+    description: Replace with your public Codespaces forwarded URL for port 8000.
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Health check
+      responses:
+        "200":
+          description: Service health status
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /schema:
+    post:
+      operationId: getBigQuerySchema
+      summary: Get BigQuery schema
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SchemaRequest"
+      responses:
+        "200":
+          description: Table schema
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SchemaResponse"
+        "401":
+          description: Missing or invalid bearer token
+        "422":
+          description: Validation error
+        "500":
+          description: Server error
+  /dry_run:
+    post:
+      operationId: dryRunBigQuerySql
+      summary: Dry run BigQuery SQL
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QueryRequest"
+      responses:
+        "200":
+          description: Dry-run result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DryRunResponse"
+        "401":
+          description: Missing or invalid bearer token
+        "422":
+          description: Validation error
+        "500":
+          description: Server error
+  /query:
+    post:
+      operationId: runBigQuerySql
+      summary: Execute BigQuery SQL
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QueryRequest"
+      responses:
+        "200":
+          description: Query results
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryResponse"
+        "401":
+          description: Missing or invalid bearer token
+        "422":
+          description: Validation error
+        "500":
+          description: Server error
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: API key
+  schemas:
+    SchemaRequest:
+      type: object
+      properties:
+        dataset:
+          type: string
+        table:
+          type: string
+        project_id:
+          type: string
+          nullable: true
+      required:
+        - dataset
+        - table
+    SchemaField:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        mode:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+      required:
+        - name
+        - type
+    SchemaResponse:
+      type: object
+      properties:
+        project_id:
+          type: string
+        dataset:
+          type: string
+        table:
+          type: string
+        schema_fields:
+          type: array
+          items:
+            $ref: "#/components/schemas/SchemaField"
+      required:
+        - project_id
+        - dataset
+        - table
+        - schema_fields
+    QueryRequest:
+      type: object
+      properties:
+        sql:
+          type: string
+          minLength: 1
+        purpose:
+          type: string
+        expected_grain:
+          type: string
+        project_id:
+          type: string
+          nullable: true
+        max_rows:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 100
+      required:
+        - sql
+    DryRunResponse:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        project_id:
+          type: string
+        purpose:
+          type: string
+        expected_grain:
+          type: string
+        sql:
+          type: string
+        total_bytes_processed:
+          type: integer
+        total_bytes_billed:
+          type: integer
+          nullable: true
+        cache_hit:
+          type: boolean
+          nullable: true
+      required:
+        - valid
+        - project_id
+        - purpose
+        - expected_grain
+        - sql
+        - total_bytes_processed
+    QueryResponse:
+      type: object
+      properties:
+        project_id:
+          type: string
+        purpose:
+          type: string
+        expected_grain:
+          type: string
+        sql:
+          type: string
+        row_count:
+          type: integer
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        schema_fields:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        total_bytes_processed:
+          type: integer
+          nullable: true
+        total_bytes_billed:
+          type: integer
+          nullable: true
+        job_complete:
+          type: boolean
+          nullable: true
+        cache_hit:
+          type: boolean
+          nullable: true
+      required:
+        - project_id
+        - purpose
+        - expected_grain
+        - sql
+        - row_count
+        - rows
+        - schema_fields
+    ValidationError:
+      type: object
+      properties:
+        loc:
+          type: array
+          items:
+            oneOf:
+              - type: string
+              - type: integer
+        msg:
+          type: string
+        type:
+          type: string
+      required:
+        - loc
+        - msg
+        - type
+    HTTPValidationError:
+      type: object
+      properties:
+        detail:
+          type: array
+          items:
+            $ref: "#/components/schemas/ValidationError"
